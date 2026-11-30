@@ -162,6 +162,8 @@ function renderResidentPaymentHistory(resident) {
   const years = Array.from({ length: Math.max(16, today.getFullYear() + 6 - Math.min(today.getFullYear() - 10, ...recordedYears)) }, (_, index) => Math.min(today.getFullYear() - 10, ...recordedYears) + index);
   if (!years.includes(residentHistoryYear)) residentHistoryYear = today.getFullYear();
   const yearOptions = years.slice().reverse().map((year) => `<option value="${year}" ${year === residentHistoryYear ? "selected" : ""}>${year}</option>`).join("");
+  const paidMonthsInYear = (resident.paidMonths || []).filter((monthKey) => monthKey.startsWith(`${residentHistoryYear}-`)).length;
+  const totalPaidInYear = paidMonthsInYear * (Number(resident.monthlyDues) || 0);
   const rows = Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
     const monthKey = `${residentHistoryYear}-${String(month).padStart(2, "0")}`;
@@ -175,7 +177,7 @@ function renderResidentPaymentHistory(resident) {
     const reference = resident.paymentReferences?.[monthKey] || "";
     return `<tr><td>${monthLabel} ${residentHistoryYear}</td><td>${dueDate}</td><td>${statusMarkupForMonth(resident, monthKey)}</td><td>${paidDateLabel}</td><td><input class="payment-reference-input" type="text" maxlength="80" placeholder="Input Reference Number" aria-label="Reference number for ${monthLabel} ${residentHistoryYear}" data-payment-reference data-resident-id="${escapeHTML(resident.id)}" data-payment-month="${monthKey}" value="${escapeHTML(reference)}" /></td><td>${action}</td></tr>`;
   }).join("");
-  return `<section class="resident-payment-history"><div class="resident-history-heading"><div><p class="eyebrow">PAYMENT HISTORY</p><h3>Monthly record</h3></div><label>Year<select id="resident-history-year">${yearOptions}</select></label></div><div class="payment-history-wrap"><table><thead><tr><th>MONTH</th><th>DUE DATE</th><th>STATUS</th><th>PAID ON</th><th>REFERENCE NUMBER (OPTIONAL)</th><th>ACTION</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  return `<section class="resident-payment-history"><div class="resident-history-heading"><div><p class="eyebrow">PAYMENT HISTORY</p><h3>Monthly record</h3></div><label>Year<select id="resident-history-year">${yearOptions}</select></label></div><div class="resident-history-total"><span>Total paid in ${residentHistoryYear}</span><strong>${formatCurrency(totalPaidInYear)}</strong></div><div class="payment-history-wrap"><table><thead><tr><th>MONTH</th><th>DUE DATE</th><th>STATUS</th><th>PAID ON</th><th>REFERENCE NUMBER (OPTIONAL)</th><th>ACTION</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 function selectedPaymentsMonth() {
@@ -834,6 +836,10 @@ document.addEventListener("change", (event) => {
   if (reference) resident.paymentReferences[monthKey] = reference;
   else delete resident.paymentReferences[monthKey];
   saveState();
+  if (reference && !isPaidForMonth(resident, monthKey)) {
+    markPaid(resident.id, monthKey);
+    if (document.getElementById("resident-payment-history-content")) renderPaymentHistoryPage();
+  }
 });
 document.getElementById("resident-modal")?.addEventListener("click", (event) => {
   if (event.target.id === "resident-modal") closeModal();
